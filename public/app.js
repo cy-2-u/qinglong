@@ -101,7 +101,7 @@ function editor(task) {
   let draft = { ...t.params };
   const keyOf = () => locked ? t.script_key : form.elements.script_key.value;
   function params() {
-    $('#params').innerHTML = state.builtins.find(b=>b.key===keyOf()).params.map(name=>`<label class="field">${esc(labels[name]||name)}${name==='cookie'||name==='accounts'?`<textarea name="p_${name}" placeholder="每行一个：邮箱,密码">${esc(draft[name]||'')}</textarea>`:`<input name="p_${name}" type="password" autocomplete="off" value="${esc(draft[name]||'')}">`}</label>`).join('');
+    $('#params').innerHTML = state.builtins.find(b=>b.key===keyOf()).params.map(name=>`<label class="field">${esc(labels[name]||name)}${name==='accounts'?`<textarea name="p_${name}" placeholder="每行一个：邮箱,密码">${esc(draft[name]||'')}</textarea>`:`<input name="p_${name}" type="password" autocomplete="off" value="${esc(draft[name]||'')}">`}</label>`).join('');
   }
   function schedule() {
     const unit = form.elements.interval_unit.value;
