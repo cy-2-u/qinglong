@@ -179,6 +179,53 @@ test('闹钟：空面板不唤醒，健康检查不会推迟已安排时间',asy
     await p.object.ensureAlarm();assert.ok(p.alarm!==null&&p.alarm>Date.now());
   } finally {p.close();}
 });
+// —— 机制碰撞钉：交互行为由“串行链 + 闹钟只提前不推迟”两条不变量裁决 ——
+test('碰撞：作业过期窗口内看门狗拉早闹钟，消费后不推迟、空 tick 自愈回锚点',async()=>{
+  const p=await platform(),s=p.object.store;
+  const id=await s.create({...task(),next_run_at:now()+600});
+  await s.enqueue(await s.task(id),'manual',now()+600);
+  await p.object.ensureAlarm();
+  // 竞态形态：作业 due 已过期而闹钟已被消费、tick 仍被串行链积压（等价执行窗口内看门狗直呼）。
+  await p.ctx.storage.deleteAlarm();
+  await s.query('UPDATE jobs SET due=? WHERE task_id=?',now()-10,id).run();
+  await p.object.ensureAlarm();
+  assert.ok(p.alarm!==null&&p.alarm<=Date.now()+2000,'看门狗把闹钟拉早（碰撞存在）');
+  await p.object.serial(()=>new Engine(s,p.env,{builtins:{'dnshe-renew':{run:async()=>({title:'完成',content:'ok'})}}}).tick());
+  assert.equal(await s.job(id),null);
+  assert.ok(p.alarm!==null&&p.alarm<=Date.now()+2000,'串行消费后早闹钟不被推迟（不变量）');
+  await p.fire();
+  assert.ok(p.alarm>Date.now()+590000,'空 tick 无害，闹钟自愈回任务锚点');
+  p.close();
+});
+test('碰撞：defer 占位时日锚点到期——锚点照常推进，defer 即当日执行且不重复',async()=>{
+  const p=await platform(),s=p.object.store;
+  try {
+    const id=await s.create({...task(),next_run_at:now()-1});
+    await s.enqueue(await s.task(id),'defer',now()-1);
+    let runs=0;
+    const engine=new Engine(s,p.env,{builtins:{'dnshe-renew':{run:async()=>{runs++;return {title:'完成',content:'ok'};}}}});
+    await engine.tick();
+    assert.equal(runs,1);
+    assert.ok((await s.task(id)).next_run_at>now()+3600,'INSERT OR IGNORE 不阻断锚点推进');
+    assert.equal(await s.job(id),null,'defer 消费后释放，无第二作业');
+    assert.equal((await s.task(id)).last_status,'ok');
+  } finally {p.close();}
+});
+test('碰撞：defer 等待期停用取消作业，再启用后无僵尸补跑',async()=>{
+  const p=await platform(),s=p.object.store;
+  try {
+    const id=await s.create({...task(),next_run_at:now()+3600});
+    await s.enqueue(await s.task(id),'defer',now()+60);
+    await p.object.request('PATCH',`/api/tasks/${id}`,{enabled:false});
+    assert.equal(await s.job(id),null,'停用连 defer 作业一起取消');
+    await p.object.request('PATCH',`/api/tasks/${id}`,{enabled:true});
+    let runs=0;
+    const engine=new Engine(s,p.env,{builtins:{'dnshe-renew':{run:async()=>{runs++;return {};}}}});
+    await engine.tick();
+    assert.equal(runs,0,'再启用后锚点未到，无僵尸补跑');
+    assert.equal(await s.job(id),null);
+  } finally {p.close();}
+});
 
 test('DNSHE：多轮补跑使用快照，不重复拉全量，失败不丢其他剩余项',async()=>{
   const domains=Array.from({length:9},(_,i)=>({id:i+1,full_domain:`d${i+1}`,expires_at:'2020-01-01'}));
