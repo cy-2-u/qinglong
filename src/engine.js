@@ -39,7 +39,7 @@ export class Engine {
       rt = runtime({ fetcher: this.fetcher, budget: Number.isFinite(budget) ? Math.max(6, Math.min(40, Math.floor(budget))) : 40 });
       const script = this.builtins[job.script_key];
       if (!script) throw new Error('未知内置脚本');
-      result = await script.run({ params, log, fetch: rt.fetch, sleep: rt.sleep, canStart: rt.canStart, signal: rt.signal });
+      result = await script.run({ params, log, fetch: rt.fetch, sleep: rt.sleep, canStart: rt.canStart });
       if (result?.failed) status = 'failed';
     } catch (error) {
       status = 'failed';

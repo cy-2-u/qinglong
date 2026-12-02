@@ -31,11 +31,10 @@ export function runtime({ fetcher = fetch, clock = Date.now, budget = 40, durati
   };
 }
 export async function notify(key, title, content, fetcher = fetch) {
-  if (!key) return false;
+  if (!key) return;
   const safe = String(title).replace(/[:：/]/g, '-').slice(0, 64);
   const url = `https://timelynotify.oicode.cn/${encodeURIComponent(key)}/${encodeURIComponent(safe)}/${encodeURIComponent(String(content).slice(0, 2000))}?group=qinglong`;
   const response = await fetcher(url, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
   await response.body?.cancel();
   if (response.status !== 200) throw new Error(`通知失败 HTTP ${response.status}`);
-  return true;
 }

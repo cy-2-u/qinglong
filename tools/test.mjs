@@ -13,7 +13,7 @@ const task = (extra={}) => ({name:'任务',script_key:'dnshe-renew',params:{api_
 const bj = (day,hour=9,minute=3) => Date.UTC(2026,10,day,hour-8,minute)/1000;
 function context(params, fetcher, budget=40) {
   const logs=[];let calls=0;
-  return {params,logs,signal:new AbortController().signal,log:(message,level)=>logs.push({message,level}),sleep:async()=>{},canStart:n=>calls+n<=budget,fetch:async(...args)=>{calls++;assert.ok(calls<=budget);return fetcher(...args);},get calls(){return calls;}};
+  return {params,logs,log:(message,level)=>logs.push({message,level}),sleep:async()=>{},canStart:n=>calls+n<=budget,fetch:async(...args)=>{calls++;assert.ok(calls<=budget);return fetcher(...args);},get calls(){return calls;}};
 }
 const json = (body,status=200) => new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 
